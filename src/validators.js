@@ -1,24 +1,54 @@
+function isRequiredFieldValid(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
 
-function validateAssignment(assignment) {
-  if (!assignment || typeof assignment !== "object") {
+function isValidDueDate(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return false;
+  }
+
+  const parsedDate = new Date(date + "T00:00:00Z");
+
+  return !Number.isNaN(parsedDate.getTime()) &&
+    parsedDate.toISOString().slice(0, 10) === date;
+}
+
+function getValidationErrors(assignment) {
+  const errors = {};
+
+  if (!assignment || typeof assignment !== "object") {
+    return { assignment: "Invalid assignment." };
   }
 
   const { course, title, dueDate } = assignment;
 
-  if (typeof course !== "string" || course.trim() === "") {
-    return false;
+  if (!isRequiredFieldValid(course)) {
+    errors.course = "Course is required.";
   }
 
-  if (typeof title !== "string" || title.trim() === "") {
-    return false;
+  if (!isRequiredFieldValid(title)) {
+    errors.title = "Assignment name is required.";
   }
 
-  if (typeof dueDate !== "string" || dueDate.trim() === "") {
-    return false;
+  if (!isRequiredFieldValid(dueDate)) {
+    errors.dueDate = "Due date is required.";
+  } else if (!isValidDueDate(dueDate)) {
+    errors.dueDate = "Enter a valid due date.";
   }
 
-  return true;
+  return errors;
 }
 
-module.exports = { validateAssignment };
+function validateAssignment(assignment) {
+  return Object.keys(getValidationErrors(assignment)).length === 0;
+}
+
+// Node.js and Jest support
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    validateAssignment,
+    isRequiredFieldValid,
+    isValidDueDate,
+    getValidationErrors
+  };
+}

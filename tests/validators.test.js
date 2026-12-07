@@ -1,14 +1,18 @@
-const { validateAssignment } = require("../src/validators");
+const {
+  validateAssignment,
+  getValidationErrors
+} = require("../src/validators");
 
 describe("Assignment Validation Tests", () => {
+  const validAssignment = {
+    course: "CS445",
+    title: "Testing Milestone",
+    dueDate: "2026-12-08"
+  };
 
   test("Accepts an assignment with all required fields", () => {
     // Arrange
-    const assignment = {
-      course: "CS445",
-      title: "Software Engineering Project",
-      dueDate: "2026-11-15"
-    };
+    const assignment = { ...validAssignment };
 
     // Act
     const result = validateAssignment(assignment);
@@ -18,125 +22,139 @@ describe("Assignment Validation Tests", () => {
   });
 
   test("Rejects an assignment with a missing course", () => {
-    // Arrange
-    const assignment = {
-      title: "Software Engineering Project",
-      dueDate: "2026-11-15"
-    };
+    const { course, ...assignment } = validAssignment;
 
-    // Act
-    const result = validateAssignment(assignment);
-
-    // Assert
-    expect(result).toBe(false);
+    expect(validateAssignment(assignment)).toBe(false);
   });
 
-  test("Rejects an assignment with a missing title", () => {
-    // Arrange
-    const assignment = {
-      course: "CS445",
-      dueDate: "2026-11-15"
-    };
+  test("TC-07: Rejects an assignment with a missing title", () => {
+    const { title, ...assignment } = validAssignment;
 
-    // Act
-    const result = validateAssignment(assignment);
-
-    // Assert
-    expect(result).toBe(false);
+    expect(validateAssignment(assignment)).toBe(false);
   });
 
-  test("Rejects an assignment with a missing due date", () => {
-    // Arrange
-    const assignment = {
-      course: "CS445",
-      title: "Software Engineering Project"
-    };
+  test("TC-08: Rejects an assignment with a missing due date", () => {
+    const { dueDate, ...assignment } = validAssignment;
 
-    // Act
-    const result = validateAssignment(assignment);
-
-    // Assert
-    expect(result).toBe(false);
+    expect(validateAssignment(assignment)).toBe(false);
   });
 
-  test("Rejects an assignment with an empty course", () => {
-    // Arrange
+  test("TC-09: Rejects whitespace-only title", () => {
     const assignment = {
-      course: "",
-      title: "Software Engineering Project",
-      dueDate: "2026-11-15"
+      ...validAssignment,
+      title: "   "
     };
 
-    // Act
-    const result = validateAssignment(assignment);
-
-    // Assert
-    expect(result).toBe(false);
-  });
-
-  test("Rejects an assignment with whitespace-only title", () => {
-    // Arrange
-    const assignment = {
-      course: "CS445",
-      title: "   ",
-      dueDate: "2026-11-15"
-    };
-
-    // Act
-    const result = validateAssignment(assignment);
-
-    // Assert
-    expect(result).toBe(false);
+    expect(validateAssignment(assignment)).toBe(false);
   });
 
   test("Rejects null assignment input", () => {
-    // Arrange
-    const assignment = null;
-
-    // Act
-    const result = validateAssignment(assignment);
-
-    // Assert
-    expect(result).toBe(false);
+    expect(validateAssignment(null)).toBe(false);
   });
 
-  test("Rejects a non-string due date", () => {
+  test("TC-10: Rejects a non-string due date", () => {
+    const assignment = {
+      ...validAssignment,
+      dueDate: 20261208
+    };
+
+    expect(validateAssignment(assignment)).toBe(false);
+  });
+
+  test.each([
+    ["TC-05: Empty course", "", false],
+    ["Whitespace-only course", "   ", false],
+    ["TC-06: One-character course", "A", true],
+    ["Two-character course", "AB", true]
+  ])("%s", (description, course, expected) => {
     // Arrange
     const assignment = {
-      course: "CS445",
-      title: "Software Engineering Project",
-      dueDate: 20261115
+      ...validAssignment,
+      course
     };
 
     // Act
     const result = validateAssignment(assignment);
 
     // Assert
-    expect(result).toBe(false);
+    expect(result).toBe(expected);
   });
 
-  // Table-driven boundary tests for the course field
-  test.each([
-    ["empty course", "", false],
-    ["whitespace-only course", "   ", false],
-    ["one-character course", "A", true],
-    ["two-character course", "AB", true]
-  ])(
-    "TC-05: Course boundary test - %s",
-    (description, course, expected) => {
-      // Arrange
-      const assignment = {
-        course,
-        title: "Testing Milestone",
-        dueDate: "2026-11-22"
-      };
+  test("Rejects an impossible calendar date", () => {
+    const assignment = {
+      ...validAssignment,
+      dueDate: "2026-02-30"
+    };
 
-      // Act
-      const result = validateAssignment(assignment);
+    expect(validateAssignment(assignment)).toBe(false);
+  });
 
-      // Assert
-      expect(result).toBe(expected);
-    }
-  );
+  test("Rejects an incorrect date format", () => {
+    const assignment = {
+      ...validAssignment,
+      dueDate: "12/08/2026"
+    };
 
+    expect(validateAssignment(assignment)).toBe(false);
+  });
+
+  test("Accepts a valid leap-year date", () => {
+    const assignment = {
+      ...validAssignment,
+      dueDate: "2028-02-29"
+    };
+
+    expect(validateAssignment(assignment)).toBe(true);
+  });
+
+  test("Rejects an invalid leap-year date", () => {
+    const assignment = {
+      ...validAssignment,
+      dueDate: "2026-02-29"
+    };
+
+    expect(validateAssignment(assignment)).toBe(false);
+  });
+
+  test("Accepts a past due date", () => {
+    const assignment = {
+      ...validAssignment,
+      dueDate: "2020-01-01"
+    };
+
+    expect(validateAssignment(assignment)).toBe(true);
+  });
+
+  test("Returns field-specific validation errors", () => {
+    const assignment = {
+      course: "",
+      title: "",
+      dueDate: ""
+    };
+
+    expect(getValidationErrors(assignment)).toEqual({
+      course: "Course is required.",
+      title: "Assignment name is required.",
+      dueDate: "Due date is required."
+    });
+  });
+
+  test("Returns no errors for a valid assignment", () => {
+    expect(getValidationErrors(validAssignment)).toEqual({});
+  });
+
+  test("NFR-02: Validation errors do not expose assignment details", () => {
+    const assignment = {
+      course: "Private Course",
+      title: "Private Assignment",
+      dueDate: ""
+    };
+
+    const errors = JSON.stringify(
+      getValidationErrors(assignment)
+    );
+
+    expect(errors).not.toContain("Private Course");
+    expect(errors).not.toContain("Private Assignment");
+  });
 });
